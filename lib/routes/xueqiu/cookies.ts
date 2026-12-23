@@ -1,29 +1,33 @@
-import ofetch from '@/utils/ofetch';
-import cache from '@/utils/cache';
 import { config } from '@/config';
-import { getAcwScV2ByArg1 } from '@/routes/5eplay/utils';
+import cache from '@/utils/cache';
+import ofetch from '@/utils/ofetch';
 
-export const parseToken = (link: string) =>
+const getHome = (cookie: string) =>
+    ofetch.raw<string, 'text'>('https://www.xueqiu.com/', {
+        headers: { cookie },
+        responseType: 'text',
+    });
+
+export const parseToken = () =>
     cache.tryGet(
         'xueqiu:token',
         async () => {
-            const r = await ofetch(link);
-
-            let acw_sc__v2 = '';
-            const matches = r.match(/var arg1='(.*?)';/);
-            if (matches) {
-                acw_sc__v2 = getAcwScV2ByArg1(matches[1]);
+            let challenge = '';
+            let response = await getHome(challenge);
+            const html = response._data!;
+            if (html.includes('EO_Bot_Ssid=')) {
+                const status = html.matchAll(/(?:WTKkN|bOYDu|wyeCN):(\d+)/g).reduce((sum, [, value]) => sum + Number(value), 0);
+                const ssid = html.match(/,(\d+)\);continue/)![1];
+                challenge = `__tst_status=${status}#; EO_Bot_Ssid=${ssid}; `;
+                response = await getHome(challenge);
             }
-            const acw_sc__v2_cookie = `acw_sc__v2=${acw_sc__v2}`;
-            const res = await ofetch.raw(link, {
-                headers: {
-                    Cookie: acw_sc__v2_cookie,
-                },
-            });
-            const cookieArray = res.headers.getSetCookie();
-            const xq_a_token_cookie = cookieArray.find((c) => c.startsWith('xq_a_token='));
-
-            return `${acw_sc__v2_cookie}; ${xq_a_token_cookie}`;
+            return (
+                challenge +
+                response.headers
+                    .getSetCookie()
+                    .map((cookie) => cookie.split(';', 1)[0])
+                    .join('; ')
+            );
         },
         config.cache.routeExpire,
         false

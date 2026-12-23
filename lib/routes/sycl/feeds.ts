@@ -1,11 +1,11 @@
-import { Route } from '@/types';
+import type { Route } from '@/types';
 import ofetch from '@/utils/ofetch';
-import { parseDate } from '@/utils/parse-date';
+import { parseDate } from '@/utils/time';
 
 export const route: Route = {
     path: '/:feed?',
     categories: ['programming'],
-    example: '/sycltech/news',
+    example: '/sycl/news',
     parameters: { feed: 'Feed source, defaults to news, references https://feeds.sycl.tech/' },
     features: {
         requireConfig: false,
@@ -18,7 +18,7 @@ export const route: Route = {
     name: 'Feeds',
     maintainers: ['mocusez'],
     handler,
-    description: `|  Events  | News |    Research Paper     |  Videos  |
+    description: `| Events | News |  Research Paper | Videos |
 | :----: | :--: | :-------------: | :----: |
 | events | news | research_papers | videos |`,
 };
@@ -34,14 +34,16 @@ async function handler(ctx) {
     const items = data.items.map((item) => ({
         title: item.title,
         link: item.external_url,
-        description: item.content_html,
+        description: item.content_html || item.summary,
         pubDate: parseDate(item.date_published),
         author: item.author.name,
+        category: item.tags,
+        image: item.image,
     }));
 
     return {
         title: `SYCL.tech ${feed}`,
-        link: `https://feeds.sycl.tech/${feed}/feed.json`,
+        link: 'https://feeds.sycl.tech/',
         item: items,
     };
 }
